@@ -136,11 +136,11 @@ class Attribute(Generic[_T]):
 
     @property
     def attr_name(self) -> str:
-        return self.attr_path[-1]
+        pass
 
     @attr_name.setter
     def attr_name(self, value: str) -> None:
-        self.attr_path[-1] = value
+        pass
 
     def __set__(self, instance: Any, value: Optional[_T]) -> None:
         if instance and not self._is_map_attribute_class_object(instance):
@@ -168,7 +168,7 @@ class Attribute(Generic[_T]):
         self.attr_name = self.attr_name or name
 
     def _is_map_attribute_class_object(self, instance: 'Attribute') -> bool:
-        return isinstance(instance, MapAttribute) and not instance._is_attribute_container()
+        pass
 
     def serialize(self, value: Any) -> Any:
         """
@@ -222,26 +222,26 @@ class Attribute(Generic[_T]):
         return Path(self).__getitem__(item)
 
     def between(self, lower: Any, upper: Any) -> 'Between':
-        return Path(self).between(lower, upper)
+        pass
 
     def is_in(self, *values: _T) -> 'In':
-        return Path(self).is_in(*values)
+        pass
 
     def exists(self) -> 'Exists':
-        return Path(self).exists()
+        pass
 
     def does_not_exist(self) -> 'NotExists':
         return Path(self).does_not_exist()
 
     def is_type(self):
         # What makes sense here? Are we using this to check if deserialization will be successful?
-        return Path(self).is_type(self.attr_type)
+        pass
 
     def startswith(self, prefix: str) -> 'BeginsWith':
-        return Path(self).startswith(prefix)
+        pass
 
     def contains(self, item: Any) -> 'Contains':
-        return Path(self).contains(item)
+        pass
 
     # Update Expression Support
     def __add__(self, other: Any) -> '_Increment':
@@ -263,22 +263,22 @@ class Attribute(Generic[_T]):
         return Path(self).append(other)
 
     def prepend(self, other: Iterable) -> '_ListAppend':
-        return Path(self).prepend(other)
+        pass
 
     def set(
         self,
         value: Union[_T, 'Attribute[_T]', '_Increment', '_Decrement', '_IfNotExists', '_ListAppend']
     ) -> Union['SetAction', 'RemoveAction']:
-        return Path(self).set(value)
+        pass
 
     def remove(self) -> 'RemoveAction':
-        return Path(self).remove()
+        pass
 
     def add(self, *values: Any) -> 'AddAction':
         return Path(self).add(*values)
 
     def delete(self, *values: Any) -> 'DeleteAction':
-        return Path(self).delete(*values)
+        pass
 
 
 class AttributeContainerMeta(type):
@@ -338,8 +338,7 @@ class AttributeContainer(metaclass=AttributeContainerMeta):
         """
         Returns the attributes of this class as a mapping from `python_attr_name` => `attribute`.
         """
-        warnings.warn("`Model._get_attributes` is deprecated in favor of `Model.get_attributes` now")
-        return cls.get_attributes()
+        pass
 
     @classmethod
     def get_attributes(cls) -> Dict[str, Attribute]:
@@ -438,32 +437,12 @@ class AttributeContainer(metaclass=AttributeContainerMeta):
         """
         Update the attribute types in the attribute values dictionary to disambiguate json string and array types
         """
-        for attr in cls.get_attributes().values():
-            attribute_value = attribute_values.get(attr.attr_name)
-            if attribute_value:
-                AttributeContainer._coerce_attribute_type(attr.attr_type, attribute_value)
-                if isinstance(attr, ListAttribute) and attr.element_type and LIST in attribute_value:
-                    if issubclass(attr.element_type, AttributeContainer):
-                        for element in attribute_value[LIST]:
-                            if MAP in element:
-                                attr.element_type._update_attribute_types(element[MAP])
-                    else:
-                        for element in attribute_value[LIST]:
-                            AttributeContainer._coerce_attribute_type(attr.element_type.attr_type, element)
-                if isinstance(attr, AttributeContainer) and MAP in attribute_value:
-                    attr._update_attribute_types(attribute_value[MAP])
+        pass
 
     @staticmethod
     def _coerce_attribute_type(attr_type: str, attribute_value: Dict[str, Any]):
         # coerce attribute types to disambiguate json string and array types
-        if attr_type == BINARY and STRING in attribute_value:
-            attribute_value[BINARY] = base64.b64decode(attribute_value.pop(STRING))
-        elif attr_type == BINARY_SET and LIST in attribute_value:
-            attribute_value[BINARY_SET] = [base64.b64decode(v[STRING]) for v in attribute_value.pop(LIST)]
-        elif attr_type in {NUMBER_SET, STRING_SET} and LIST in attribute_value:
-            json_type = NUMBER if attr_type == NUMBER_SET else STRING
-            if all(next(iter(v)) == json_type for v in attribute_value[LIST]):
-                attribute_value[attr_type] = [value[json_type] for value in attribute_value.pop(LIST)]
+        pass
 
     @classmethod
     def _get_discriminator_class(cls, attribute_values: Dict[str, Dict[str, Any]]) -> Optional[Type]:
@@ -504,19 +483,13 @@ class AttributeContainer(metaclass=AttributeContainerMeta):
 
         This matches the structure of the "DynamoDB" JSON mapping in the AWS Console.
         """
-        attr_values = self._container_serialize(null_check=False)
-        for v in attr_values.values():
-            bin_encode_attr(v)
-        return attr_values
+        pass
 
     def from_dynamodb_dict(self, d: Dict[str, Dict[str, Any]]) -> None:
         """
         Sets attributes from a mapping previously produced by :func:`to_dynamodb_dict`.
         """
-        for v in d.values():
-            bin_decode_attr(v)
-        self._update_attribute_types(d)
-        self._container_deserialize(d)
+        pass
 
     def to_simple_dict(self, *, force: bool = False) -> Dict[str, Any]:
         """
@@ -540,15 +513,13 @@ class AttributeContainer(metaclass=AttributeContainerMeta):
         :param force: If :code:`True`, force the conversion even if the model contains Binary or Set attributes
           If :code:`False`, a :code:`ValueError` will be raised if such attributes are set.
         """
-        return {k: attr_value_to_simple_dict(v, force) for k, v in self._container_serialize(null_check=False).items()}
+        pass
 
     def from_simple_dict(self, d: Dict[str, Any]) -> None:
         """
         Sets attributes from a mapping previously produced by :func:`to_simple_dict`.
         """
-        attribute_values = {k: simple_dict_to_attr_value(v) for k, v in d.items()}
-        self._update_attribute_types(attribute_values)
-        self._container_deserialize(attribute_values)
+        pass
 
     def __repr__(self) -> str:
         fields = ', '.join(f'{k}={v!r}' for k, v in self.attribute_values.items())
@@ -564,16 +535,7 @@ class DiscriminatorAttribute(Attribute[type]):
         self._discriminator_map: Dict[Any, type] = {}
 
     def register_class(self, cls: type, discriminator: Any):
-        discriminator = discriminator(cls) if callable(discriminator) else discriminator
-        current_class = self._discriminator_map.get(discriminator)
-        if current_class and current_class != cls:
-            raise ValueError("The discriminator value '{}' is already assigned to a class: {}".format(
-                discriminator, current_class.__name__))
-
-        if cls not in self._class_map:
-            self._class_map[cls] = discriminator
-
-        self._discriminator_map[discriminator] = cls
+        pass
 
     def get_registered_subclasses(self, cls: Type[_T]) -> List[Type[_T]]:
         return [k for k in self._class_map.keys() if issubclass(k, cls)]
@@ -1018,13 +980,7 @@ class MapAttribute(Attribute[Mapping[_KT, _VT]], AttributeContainer, metaclass=M
 
     def _update_attribute_paths(self, path_segment):
         # WARNING! This function is only intended to be called from the __set_name__ function.
-        if self._is_attribute_container():
-            raise AssertionError("MapAttribute._update_attribute_paths called before MapAttribute._make_attribute")
-        for name in self.get_attributes().keys():
-            local_attr = self.__dict__[name]
-            local_attr.attr_path.insert(0, path_segment)
-            if isinstance(local_attr, MapAttribute):
-                local_attr._update_attribute_paths(path_segment)
+        pass
 
     def __eq__(self, other: Any) -> 'Comparison':  # type: ignore[override]
         if self._is_attribute_container():
@@ -1204,10 +1160,7 @@ class MapAttribute(Attribute[Mapping[_KT, _VT]], AttributeContainer, metaclass=M
         return cls == MapAttribute
 
     def as_dict(self):
-        result = {}
-        for key, value in self.attribute_values.items():
-            result[key] = value.as_dict() if isinstance(value, MapAttribute) else value
-        return result
+        pass
 
 
 class DynamicMapAttribute(MapAttribute):

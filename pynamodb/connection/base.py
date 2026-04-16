@@ -83,93 +83,45 @@ class MetaTable(object):
         """
         Returns the table name
         """
-        return self.data[TABLE_NAME]
+        pass
 
     @property
     def range_keyname(self) -> Optional[str]:
         """
         Returns the name of this table's range key
         """
-        if self._range_keyname is None:
-            for attr in self.data.get(KEY_SCHEMA, []):
-                if attr.get(KEY_TYPE) == RANGE:
-                    self._range_keyname = attr.get(ATTR_NAME)
-        return self._range_keyname
+        pass
 
     @property
     def hash_keyname(self) -> str:
         """
         Returns the name of this table's hash key
         """
-        if self._hash_keyname is None:
-            for attr in self.data.get(KEY_SCHEMA, []):
-                if attr.get(KEY_TYPE) == HASH:
-                    self._hash_keyname = attr.get(ATTR_NAME)
-                    break
-            if self._hash_keyname is None:
-                raise ValueError("No hash_key found in key schema")
-        return self._hash_keyname
+        pass
 
     def get_key_names(self, index_name=None):
         """
         Returns the names of the primary key attributes and index key attributes (if index_name is specified)
         """
-        key_names = [self.hash_keyname]
-        if self.range_keyname:
-            key_names.append(self.range_keyname)
-        if index_name is not None:
-            index_hash_keyname = self.get_index_hash_keyname(index_name)
-            if index_hash_keyname not in key_names:
-                key_names.append(index_hash_keyname)
-            index_range_keyname = self.get_index_range_keyname(index_name)
-            if index_range_keyname is not None and index_range_keyname not in key_names:
-                key_names.append(index_range_keyname)
-        return key_names
+        pass
 
     def has_index_name(self, index_name):
         """
         Returns True if the base table has a global or local secondary index with index_name
         """
-        global_indexes = self.data.get(GLOBAL_SECONDARY_INDEXES)
-        local_indexes = self.data.get(LOCAL_SECONDARY_INDEXES)
-        indexes = (global_indexes or []) + (local_indexes or [])
-        return any(index.get(INDEX_NAME) == index_name for index in indexes)
+        pass
 
     def get_index_hash_keyname(self, index_name: str) -> str:
         """
         Returns the name of the hash key for a given index
         """
-        global_indexes = self.data.get(GLOBAL_SECONDARY_INDEXES)
-        local_indexes = self.data.get(LOCAL_SECONDARY_INDEXES)
-        indexes = []
-        if local_indexes:
-            indexes += local_indexes
-        if global_indexes:
-            indexes += global_indexes
-        for index in indexes:
-            if index.get(INDEX_NAME) == index_name:
-                for schema_key in index.get(KEY_SCHEMA):
-                    if schema_key.get(KEY_TYPE) == HASH:
-                        return schema_key.get(ATTR_NAME)
-        raise ValueError("No hash key attribute for index: {}".format(index_name))
+        pass
 
     def get_index_range_keyname(self, index_name):
         """
         Returns the name of the hash key for a given index
         """
-        global_indexes = self.data.get(GLOBAL_SECONDARY_INDEXES)
-        local_indexes = self.data.get(LOCAL_SECONDARY_INDEXES)
-        indexes = []
-        if local_indexes:
-            indexes += local_indexes
-        if global_indexes:
-            indexes += global_indexes
-        for index in indexes:
-            if index.get(INDEX_NAME) == index_name:
-                for schema_key in index.get(KEY_SCHEMA):
-                    if schema_key.get(KEY_TYPE) == RANGE:
-                        return schema_key.get(ATTR_NAME)
-        return None
+        pass
 
     def get_item_attribute_map(self, attributes: Dict, item_key=ITEM, pythonic_key: bool = True):
         """
@@ -226,20 +178,7 @@ class MetaTable(object):
         """
         Builds the exclusive start key attribute map
         """
-        if isinstance(exclusive_start_key, dict) and self.hash_keyname in exclusive_start_key:
-            # This is useful when paginating results, as the LastEvaluatedKey returned is already
-            # structured properly
-            return {
-                EXCLUSIVE_START_KEY: exclusive_start_key
-            }
-        else:
-            return {
-                EXCLUSIVE_START_KEY: {
-                    self.hash_keyname: {
-                        self.get_attribute_type(self.hash_keyname): exclusive_start_key
-                    }
-                }
-            }
+        pass
 
 
 class Connection(object):
@@ -357,8 +296,7 @@ class Connection(object):
             log.exception("pre_boto callback threw an exception.")
 
     def _before_send(self, request, **_) -> None:
-        if self._extra_headers is not None:
-            request.headers.update(self._extra_headers)
+        pass
 
     def _make_api_call(self, operation_name: str, operation_kwargs: Dict) -> Dict:
         try:
@@ -405,46 +343,14 @@ class Connection(object):
         """
         Returns a valid botocore session
         """
-        # botocore client creation is not thread safe as of v1.2.5+ (see issue #153)
-        if getattr(self._local, 'session', None) is None:
-            self._local.session = get_session()
-            if self._aws_access_key_id and self._aws_secret_access_key:
-                self._local.session.set_credentials(self._aws_access_key_id,
-                                                        self._aws_secret_access_key,
-                                                        self._aws_session_token)
-        return self._local.session
+        pass
 
     @property
     def client(self) -> BotocoreBaseClientPrivate:
         """
         Returns a botocore dynamodb client
         """
-        # botocore has a known issue where it will cache empty credentials
-        # https://github.com/boto/botocore/blob/4d55c9b4142/botocore/credentials.py#L1016-L1021
-        # if the client does not have credentials, we create a new client
-        # otherwise the client is permanently poisoned in the case of metadata service flakiness when using IAM roles
-        if not self._client or (self._client._request_signer and not self._client._request_signer._credentials):
-            # Check if we are using the "LEGACY" retry mode to keep previous PynamoDB
-            # retry behavior, or if we are using the new retry configuration settings.
-            if self._retry_configuration != "LEGACY":
-                retries = self._retry_configuration
-            else:
-                retries = {
-                    'total_max_attempts': 1 + self._max_retry_attempts_exception,
-                    'mode': 'standard',
-                }
-
-            config = botocore.client.Config(
-                parameter_validation=False,  # Disable unnecessary validation for performance
-                connect_timeout=self._connect_timeout_seconds,
-                read_timeout=self._read_timeout_seconds,
-                max_pool_connections=self._max_pool_connections,
-                retries=retries,
-            )
-            self._client = cast(BotocoreBaseClientPrivate, self.session.create_client(SERVICE_NAME, self.region, endpoint_url=self.host, config=config))
-
-            self._client.meta.events.register_first('before-send.*.*', self._before_send)
-        return self._client
+        pass
 
     def add_meta_table(self, meta_table: MetaTable) -> None:
         """
@@ -479,113 +385,19 @@ class Connection(object):
         """
         Performs the CreateTable operation
         """
-        operation_kwargs: Dict[str, Any] = {
-            TABLE_NAME: table_name,
-            BILLING_MODE: billing_mode,
-            PROVISIONED_THROUGHPUT: {
-                READ_CAPACITY_UNITS: read_capacity_units,
-                WRITE_CAPACITY_UNITS: write_capacity_units,
-            }
-        }
-        attrs_list = []
-        if attribute_definitions is None:
-            raise ValueError("attribute_definitions argument is required")
-        for attr in attribute_definitions:
-            attrs_list.append({
-                ATTR_NAME: attr.get(ATTR_NAME) or attr['attribute_name'],
-                ATTR_TYPE: attr.get(ATTR_TYPE) or attr['attribute_type']
-            })
-        operation_kwargs[ATTR_DEFINITIONS] = attrs_list
-
-        if billing_mode not in AVAILABLE_BILLING_MODES:
-            raise ValueError("incorrect value for billing_mode, available modes: {}".format(AVAILABLE_BILLING_MODES))
-        if billing_mode == PAY_PER_REQUEST_BILLING_MODE:
-            del operation_kwargs[PROVISIONED_THROUGHPUT]
-        elif billing_mode == PROVISIONED_BILLING_MODE:
-            del operation_kwargs[BILLING_MODE]
-
-        if global_secondary_indexes:
-            global_secondary_indexes_list = []
-            for index in global_secondary_indexes:
-                index_kwargs = {
-                    INDEX_NAME: index.get('index_name'),
-                    KEY_SCHEMA: sorted(index.get('key_schema'), key=lambda x: x.get(KEY_TYPE)),
-                    PROJECTION: index.get('projection'),
-                    PROVISIONED_THROUGHPUT: index.get('provisioned_throughput')
-                }
-                if billing_mode == PAY_PER_REQUEST_BILLING_MODE:
-                    del index_kwargs[PROVISIONED_THROUGHPUT]
-                global_secondary_indexes_list.append(index_kwargs)
-            operation_kwargs[GLOBAL_SECONDARY_INDEXES] = global_secondary_indexes_list
-
-        if key_schema is None:
-            raise ValueError("key_schema is required")
-        key_schema_list = []
-        for item in key_schema:
-            key_schema_list.append({
-                ATTR_NAME: item.get(ATTR_NAME) or item['attribute_name'],
-                KEY_TYPE: str(item.get(KEY_TYPE) or item['key_type']).upper()
-            })
-        operation_kwargs[KEY_SCHEMA] = sorted(key_schema_list, key=lambda x: x.get(KEY_TYPE))
-
-        local_secondary_indexes_list = []
-        if local_secondary_indexes:
-            for index in local_secondary_indexes:
-                local_secondary_indexes_list.append({
-                    INDEX_NAME: index.get('index_name'),
-                    KEY_SCHEMA: sorted(index.get('key_schema'), key=lambda x: x.get(KEY_TYPE)),
-                    PROJECTION: index.get('projection'),
-                })
-            operation_kwargs[LOCAL_SECONDARY_INDEXES] = local_secondary_indexes_list
-
-        if stream_specification:
-            operation_kwargs[STREAM_SPECIFICATION] = {
-                STREAM_ENABLED: stream_specification['stream_enabled'],
-                STREAM_VIEW_TYPE: stream_specification['stream_view_type']
-            }
-
-        if tags:
-            operation_kwargs[TAGS] = [
-                {
-                    KEY: k,
-                    VALUE: v
-                } for k, v in tags.items()
-            ]
-
-        try:
-            data = self.dispatch(CREATE_TABLE, operation_kwargs)
-        except BOTOCORE_EXCEPTIONS as e:
-            raise TableError("Failed to create table: {}".format(e), e)
-        return data
+        pass
 
     def update_time_to_live(self, table_name: str, ttl_attribute_name: str) -> Dict:
         """
         Performs the UpdateTimeToLive operation
         """
-        operation_kwargs = {
-            TABLE_NAME: table_name,
-            TIME_TO_LIVE_SPECIFICATION: {
-                ATTR_NAME: ttl_attribute_name,
-                ENABLED: True,
-            }
-        }
-        try:
-            return self.dispatch(UPDATE_TIME_TO_LIVE, operation_kwargs)
-        except BOTOCORE_EXCEPTIONS as e:
-            raise TableError("Failed to update TTL on table: {}".format(e), e)
+        pass
 
     def delete_table(self, table_name: str) -> Dict:
         """
         Performs the DeleteTable operation
         """
-        operation_kwargs = {
-            TABLE_NAME: table_name
-        }
-        try:
-            data = self.dispatch(DELETE_TABLE, operation_kwargs)
-        except BOTOCORE_EXCEPTIONS as e:
-            raise TableError("Failed to delete table: {}".format(e), e)
-        return data
+        pass
 
     def update_table(
         self,
@@ -597,33 +409,7 @@ class Connection(object):
         """
         Performs the UpdateTable operation
         """
-        operation_kwargs: Dict[str, Any] = {
-            TABLE_NAME: table_name
-        }
-        if read_capacity_units and not write_capacity_units or write_capacity_units and not read_capacity_units:
-            raise ValueError("read_capacity_units and write_capacity_units are required together")
-        if read_capacity_units and write_capacity_units:
-            operation_kwargs[PROVISIONED_THROUGHPUT] = {
-                READ_CAPACITY_UNITS: read_capacity_units,
-                WRITE_CAPACITY_UNITS: write_capacity_units
-            }
-        if global_secondary_index_updates:
-            global_secondary_indexes_list = []
-            for index in global_secondary_index_updates:
-                global_secondary_indexes_list.append({
-                    UPDATE: {
-                        INDEX_NAME: index.get('index_name'),
-                        PROVISIONED_THROUGHPUT: {
-                            READ_CAPACITY_UNITS: index.get('read_capacity_units'),
-                            WRITE_CAPACITY_UNITS: index.get('write_capacity_units')
-                        }
-                    }
-                })
-            operation_kwargs[GLOBAL_SECONDARY_INDEX_UPDATES] = global_secondary_indexes_list
-        try:
-            return self.dispatch(UPDATE_TABLE, operation_kwargs)
-        except BOTOCORE_EXCEPTIONS as e:
-            raise TableError("Failed to update table: {}".format(e), e)
+        pass
 
     def list_tables(
         self,
@@ -633,44 +419,13 @@ class Connection(object):
         """
         Performs the ListTables operation
         """
-        operation_kwargs: Dict[str, Any] = {}
-        if exclusive_start_table_name:
-            operation_kwargs.update({
-                EXCLUSIVE_START_TABLE_NAME: exclusive_start_table_name
-            })
-        if limit is not None:
-            operation_kwargs.update({
-                LIMIT: limit
-            })
-        try:
-            return self.dispatch(LIST_TABLES, operation_kwargs)
-        except BOTOCORE_EXCEPTIONS as e:
-            raise TableError("Unable to list tables: {}".format(e), e)
+        pass
 
     def describe_table(self, table_name: str) -> Dict:
         """
         Performs the DescribeTable operation
         """
-        operation_kwargs = {
-            TABLE_NAME: table_name
-        }
-        try:
-            data = self.dispatch(DESCRIBE_TABLE, operation_kwargs)
-            table_data = data.get(TABLE_KEY)
-            # For compatibility with existing code which uses Connection directly,
-            # we can let DescribeTable set the meta table.
-            if table_data:
-                meta_table = MetaTable(table_data)
-                if meta_table.table_name not in self._tables:
-                    self.add_meta_table(meta_table)
-            return table_data
-        except BotoCoreError as e:
-            raise TableError("Unable to describe table: {}".format(e), e)
-        except ClientError as e:
-            if 'ResourceNotFound' in e.response['Error']['Code']:
-                raise TableDoesNotExist(e.response['Error']['Message'])
-            else:
-                raise
+        pass
 
     def get_item_attribute_map(
         self,
@@ -700,17 +455,7 @@ class Connection(object):
         a raw attribute value, or a dictionary containing the type:
         {'S': 'String value'}
         """
-        if isinstance(attribute, dict):
-            for key in ATTRIBUTE_TYPES:
-                if key in attribute:
-                    if return_type:
-                        return key, attribute.get(key)
-                    return attribute.get(key)
-            raise ValueError("Invalid attribute supplied: {}".format(attribute))
-        else:
-            if return_type:
-                return None, attribute
-            return attribute
+        pass
 
     def get_attribute_type(
         self,
@@ -792,10 +537,7 @@ class Connection(object):
         """
         Builds the exclusive start key attribute map
         """
-        tbl = self.get_meta_table(table_name)
-        if tbl is None:
-            raise TableError("No such table {}".format(table_name))
-        return tbl.get_exclusive_start_key_map(exclusive_start_key)
+        pass
 
     def get_operation_kwargs(
         self,
@@ -865,19 +607,7 @@ class Connection(object):
         """
         Performs the DeleteItem operation and returns the result
         """
-        operation_kwargs = self.get_operation_kwargs(
-            table_name,
-            hash_key,
-            range_key=range_key,
-            condition=condition,
-            return_values=return_values,
-            return_consumed_capacity=return_consumed_capacity,
-            return_item_collection_metrics=return_item_collection_metrics
-        )
-        try:
-            return self.dispatch(DELETE_ITEM, operation_kwargs)
-        except BOTOCORE_EXCEPTIONS as e:
-            raise DeleteError("Failed to delete item: {}".format(e), e)
+        pass
 
     def update_item(
         self,
@@ -925,21 +655,7 @@ class Connection(object):
         """
         Performs the PutItem operation and returns the result
         """
-        operation_kwargs = self.get_operation_kwargs(
-            table_name=table_name,
-            hash_key=hash_key,
-            range_key=range_key,
-            key=ITEM,
-            attributes=attributes,
-            condition=condition,
-            return_values=return_values,
-            return_consumed_capacity=return_consumed_capacity,
-            return_item_collection_metrics=return_item_collection_metrics
-        )
-        try:
-            return self.dispatch(PUT_ITEM, operation_kwargs)
-        except BOTOCORE_EXCEPTIONS as e:
-            raise PutError("Failed to put item: {}".format(e), e)
+        pass
 
     def _get_transact_operation_kwargs(
         self,
@@ -947,15 +663,7 @@ class Connection(object):
         return_consumed_capacity: Optional[str] = None,
         return_item_collection_metrics: Optional[str] = None
     ) -> Dict:
-        operation_kwargs = {}
-        if client_request_token is not None:
-            operation_kwargs[CLIENT_REQUEST_TOKEN] = client_request_token
-        if return_consumed_capacity is not None:
-            operation_kwargs.update(self.get_consumed_capacity_map(return_consumed_capacity))
-        if return_item_collection_metrics is not None:
-            operation_kwargs.update(self.get_item_collection_map(return_item_collection_metrics))
-
-        return operation_kwargs
+        pass
 
     def transact_write_items(
         self,
@@ -970,31 +678,7 @@ class Connection(object):
         """
         Performs the TransactWrite operation and returns the result
         """
-        transact_items: List[Dict] = []
-        transact_items.extend(
-            {TRANSACT_CONDITION_CHECK: item} for item in condition_check_items
-        )
-        transact_items.extend(
-            {TRANSACT_DELETE: item} for item in delete_items
-        )
-        transact_items.extend(
-            {TRANSACT_PUT: item} for item in put_items
-        )
-        transact_items.extend(
-            {TRANSACT_UPDATE: item} for item in update_items
-        )
-
-        operation_kwargs = self._get_transact_operation_kwargs(
-            client_request_token=client_request_token,
-            return_consumed_capacity=return_consumed_capacity,
-            return_item_collection_metrics=return_item_collection_metrics
-        )
-        operation_kwargs[TRANSACT_ITEMS] = transact_items
-
-        try:
-            return self.dispatch(TRANSACT_WRITE_ITEMS, operation_kwargs)
-        except BOTOCORE_EXCEPTIONS as e:
-            raise TransactWriteError("Failed to write transaction items", e)
+        pass
 
     def transact_get_items(
         self,
@@ -1004,15 +688,7 @@ class Connection(object):
         """
         Performs the TransactGet operation and returns the result
         """
-        operation_kwargs = self._get_transact_operation_kwargs(return_consumed_capacity=return_consumed_capacity)
-        operation_kwargs[TRANSACT_ITEMS] = [
-            {TRANSACT_GET: item} for item in get_items
-        ]
-
-        try:
-            return self.dispatch(TRANSACT_GET_ITEMS, operation_kwargs)
-        except BOTOCORE_EXCEPTIONS as e:
-            raise TransactGetError("Failed to get transaction items", e)
+        pass
 
     def batch_write_item(
         self,
@@ -1025,34 +701,7 @@ class Connection(object):
         """
         Performs the batch_write_item operation
         """
-        if put_items is None and delete_items is None:
-            raise ValueError("Either put_items or delete_items must be specified")
-        operation_kwargs: Dict[str, Any] = {
-            REQUEST_ITEMS: {
-                table_name: []
-            }
-        }
-        if return_consumed_capacity:
-            operation_kwargs.update(self.get_consumed_capacity_map(return_consumed_capacity))
-        if return_item_collection_metrics:
-            operation_kwargs.update(self.get_item_collection_map(return_item_collection_metrics))
-        put_items_list = []
-        if put_items:
-            for item in put_items:
-                put_items_list.append({
-                    PUT_REQUEST: self.get_item_attribute_map(table_name, item, pythonic_key=False)
-                })
-        delete_items_list = []
-        if delete_items:
-            for item in delete_items:
-                delete_items_list.append({
-                    DELETE_REQUEST: self.get_item_attribute_map(table_name, item, item_key=KEY, pythonic_key=False)
-                })
-        operation_kwargs[REQUEST_ITEMS][table_name] = delete_items_list + put_items_list
-        try:
-            return self.dispatch(BATCH_WRITE_ITEM, operation_kwargs)
-        except BOTOCORE_EXCEPTIONS as e:
-            raise PutError("Failed to batch write items: {}".format(e), e)
+        pass
 
     def batch_get_item(
         self,
@@ -1065,35 +714,7 @@ class Connection(object):
         """
         Performs the batch get item operation
         """
-        operation_kwargs: Dict[str, Any] = {
-            REQUEST_ITEMS: {
-                table_name: {}
-            }
-        }
-
-        args_map: Dict[str, Any] = {}
-        name_placeholders: Dict[str, str] = {}
-        if consistent_read:
-            args_map[CONSISTENT_READ] = consistent_read
-        if return_consumed_capacity:
-            operation_kwargs.update(self.get_consumed_capacity_map(return_consumed_capacity))
-        if attributes_to_get is not None:
-            projection_expression = create_projection_expression(attributes_to_get, name_placeholders)
-            args_map[PROJECTION_EXPRESSION] = projection_expression
-        if name_placeholders:
-            args_map[EXPRESSION_ATTRIBUTE_NAMES] = self._reverse_dict(name_placeholders)
-        operation_kwargs[REQUEST_ITEMS][table_name].update(args_map)
-
-        keys_map: Dict[str, List] = {KEYS: []}
-        for key in keys:
-            keys_map[KEYS].append(
-                self.get_item_attribute_map(table_name, key)[ITEM]
-            )
-        operation_kwargs[REQUEST_ITEMS][table_name].update(keys_map)
-        try:
-            return self.dispatch(BATCH_GET_ITEM, operation_kwargs)
-        except BOTOCORE_EXCEPTIONS as e:
-            raise GetError("Failed to batch get items: {}".format(e), e)
+        pass
 
     def get_item(
         self,
@@ -1134,41 +755,7 @@ class Connection(object):
         """
         Performs the scan operation
         """
-        self._check_condition('filter_condition', filter_condition)
-
-        operation_kwargs: Dict[str, Any] = {TABLE_NAME: table_name}
-        name_placeholders: Dict[str, str] = {}
-        expression_attribute_values: Dict[str, Any] = {}
-
-        if filter_condition is not None:
-            filter_expression = filter_condition.serialize(name_placeholders, expression_attribute_values)
-            operation_kwargs[FILTER_EXPRESSION] = filter_expression
-        if attributes_to_get is not None:
-            projection_expression = create_projection_expression(attributes_to_get, name_placeholders)
-            operation_kwargs[PROJECTION_EXPRESSION] = projection_expression
-        if index_name:
-            operation_kwargs[INDEX_NAME] = index_name
-        if limit is not None:
-            operation_kwargs[LIMIT] = limit
-        if return_consumed_capacity:
-            operation_kwargs.update(self.get_consumed_capacity_map(return_consumed_capacity))
-        if exclusive_start_key:
-            operation_kwargs.update(self.get_exclusive_start_key_map(table_name, exclusive_start_key))
-        if segment is not None:
-            operation_kwargs[SEGMENT] = segment
-        if total_segments:
-            operation_kwargs[TOTAL_SEGMENTS] = total_segments
-        if consistent_read:
-            operation_kwargs[CONSISTENT_READ] = consistent_read
-        if name_placeholders:
-            operation_kwargs[EXPRESSION_ATTRIBUTE_NAMES] = self._reverse_dict(name_placeholders)
-        if expression_attribute_values:
-            operation_kwargs[EXPRESSION_ATTRIBUTE_VALUES] = expression_attribute_values
-
-        try:
-            return self.dispatch(SCAN, operation_kwargs)
-        except BOTOCORE_EXCEPTIONS as e:
-            raise ScanError("Failed to scan table: {}".format(e), e)
+        pass
 
     def query(
         self,
@@ -1188,61 +775,7 @@ class Connection(object):
         """
         Performs the Query operation and returns the result
         """
-        self._check_condition('range_key_condition', range_key_condition)
-        self._check_condition('filter_condition', filter_condition)
-
-        operation_kwargs: Dict[str, Any] = {TABLE_NAME: table_name}
-        name_placeholders: Dict[str, str] = {}
-        expression_attribute_values: Dict[str, Any] = {}
-
-        tbl = self.get_meta_table(table_name)
-        if tbl is None:
-            raise TableError("No such table: {}".format(table_name))
-        if index_name:
-            if not tbl.has_index_name(index_name):
-                raise ValueError("Table {} has no index: {}".format(table_name, index_name))
-            hash_keyname = tbl.get_index_hash_keyname(index_name)
-        else:
-            hash_keyname = tbl.hash_keyname
-
-        hash_condition_value = {self.get_attribute_type(table_name, hash_keyname, hash_key): self.parse_attribute(hash_key)}
-        key_condition = Path([hash_keyname]) == hash_condition_value
-        if range_key_condition is not None:
-            key_condition &= range_key_condition
-
-        operation_kwargs[KEY_CONDITION_EXPRESSION] = key_condition.serialize(
-            name_placeholders, expression_attribute_values)
-        if filter_condition is not None:
-            filter_expression = filter_condition.serialize(name_placeholders, expression_attribute_values)
-            operation_kwargs[FILTER_EXPRESSION] = filter_expression
-        if attributes_to_get:
-            projection_expression = create_projection_expression(attributes_to_get, name_placeholders)
-            operation_kwargs[PROJECTION_EXPRESSION] = projection_expression
-        if consistent_read:
-            operation_kwargs[CONSISTENT_READ] = True
-        if exclusive_start_key:
-            operation_kwargs.update(self.get_exclusive_start_key_map(table_name, exclusive_start_key))
-        if index_name:
-            operation_kwargs[INDEX_NAME] = index_name
-        if limit is not None:
-            operation_kwargs[LIMIT] = limit
-        if return_consumed_capacity:
-            operation_kwargs.update(self.get_consumed_capacity_map(return_consumed_capacity))
-        if select:
-            if select.upper() not in SELECT_VALUES:
-                raise ValueError("{} must be one of {}".format(SELECT, SELECT_VALUES))
-            operation_kwargs[SELECT] = str(select).upper()
-        if scan_index_forward is not None:
-            operation_kwargs[SCAN_INDEX_FORWARD] = scan_index_forward
-        if name_placeholders:
-            operation_kwargs[EXPRESSION_ATTRIBUTE_NAMES] = self._reverse_dict(name_placeholders)
-        if expression_attribute_values:
-            operation_kwargs[EXPRESSION_ATTRIBUTE_VALUES] = expression_attribute_values
-
-        try:
-            return self.dispatch(QUERY, operation_kwargs)
-        except BOTOCORE_EXCEPTIONS as e:
-            raise QueryError("Failed to query items: {}".format(e), e)
+        pass
 
     def _check_condition(self, name, condition):
         if condition is not None:

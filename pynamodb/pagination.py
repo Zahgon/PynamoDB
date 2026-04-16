@@ -62,13 +62,11 @@ class RateLimiter:
         """
         A limit of units per seconds
         """
-        return self._rate_limit
+        pass
 
     @rate_limit.setter
     def rate_limit(self, rate_limit: float):
-        if rate_limit <= 0:
-            raise ValueError("rate_limit must be greater than zero")
-        self._rate_limit = rate_limit
+        pass
 
 
 class PageIterator(Iterator[_T]):
@@ -124,28 +122,23 @@ class PageIterator(Iterator[_T]):
     @property
     def key_names(self) -> Iterable[str]:
         # If the current page has a last_evaluated_key, use it to determine key attributes
-        if self._last_evaluated_key:
-            return self._last_evaluated_key.keys()
-
-        # Use the table meta data to determine the key attributes
-        table_meta = self._operation.__self__.get_meta_table()  # type: ignore
-        return table_meta.get_key_names(self._kwargs.get('index_name'))
+        pass
 
     @property
     def page_size(self) -> Optional[int]:
-        return self._kwargs.get('limit')
+        pass
 
     @page_size.setter
     def page_size(self, page_size: int) -> None:
-        self._kwargs['limit'] = page_size
+        pass
 
     @property
     def last_evaluated_key(self) -> Optional[Dict[str, Dict[str, Any]]]:
-        return self._last_evaluated_key
+        pass
 
     @property
     def total_scanned_count(self) -> int:
-        return self._total_scanned_count
+        pass
 
 
 class ResultIterator(Iterator[_T]):
@@ -201,18 +194,8 @@ class ResultIterator(Iterator[_T]):
 
     @property
     def last_evaluated_key(self) -> Optional[Dict[str, Dict[str, Any]]]:
-        if self._index == self._count:
-            # Not started iterating yet: return `exclusive_start_key` if set, otherwise expect None; or,
-            # Entire page has been consumed: last_evaluated_key is whatever DynamoDB returned
-            # It may correspond to the current item, or it may correspond to an item evaluated but not returned.
-            return self.page_iter.last_evaluated_key
-
-        # In the middle of a page of results: reconstruct a last_evaluated_key from the current item
-        # The operation should be resumed starting at the last item returned, not the last item evaluated.
-        # This can occur if the 'limit' is reached in the middle of a page.
-        item = self._items[self._index - 1]
-        return {key: item[key] for key in self.page_iter.key_names}
+        pass
 
     @property
     def total_count(self) -> int:
-        return self._total_count
+        pass

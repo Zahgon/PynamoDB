@@ -30,10 +30,7 @@ class _Operand:
         return self.format_string.format(*self.values)
 
     def _equals_to(self, other: Any) -> bool:
-        return (
-            type(self) is type(other)
-            and self.values == other.values
-        )
+        pass
 
     def serialize(self, placeholder_names: Dict[str, str], expression_attribute_values: Dict[str, str]) -> str:
         values = [self._serialize_value(value, placeholder_names, expression_attribute_values) for value in self.values]
@@ -82,11 +79,10 @@ class _ConditionOperand(_Operand):
         return Comparison('>=', self, self._to_operand(other))
 
     def between(self, lower: Any, upper: Any) -> Between:
-        return Between(self, self._to_operand(lower), self._to_operand(upper))
+        pass
 
     def is_in(self, *values: Any) -> In:
-        op_values = [self._to_operand(value) for value in values]
-        return In(self, *op_values)
+        pass
 
 
 class _NumericOperand(_Operand):
@@ -116,7 +112,7 @@ class _ListAppendOperand(_Operand):
         return _ListAppend(self, self._to_operand(other))
 
     def prepend(self, other: Any) -> '_ListAppend':
-        return _ListAppend(self._to_operand(other), self)
+        pass
 
 
 class _Size(_ConditionOperand):
@@ -207,14 +203,11 @@ class Value(_NumericOperand, _ListAppendOperand, _ConditionOperand):
         super(Value, self).__init__({self.attr_type: value})
 
     def _equals_to(self, other: Any) -> bool:
-        return (
-            super()._equals_to(other)
-            and self.attr_type == other.attr_type
-        )
+        pass
 
     @property
     def value(self):
-        return self.values[0]
+        pass
 
     def _serialize_value(self, value, placeholder_names, expression_attribute_values):
         return get_value_placeholder(value, expression_attribute_values)
@@ -234,9 +227,7 @@ class Value(_NumericOperand, _ListAppendOperand, _ConditionOperand):
 
     @staticmethod
     def __serialize_based_on_type(value):
-        from pynamodb.attributes import _get_class_for_serialize
-        attr_class = _get_class_for_serialize(value)
-        return attr_class.attr_type, attr_class.serialize(value)
+        pass
 
 
 class Path(_NumericOperand, _ListAppendOperand, _ConditionOperand):
@@ -261,16 +252,11 @@ class Path(_NumericOperand, _ListAppendOperand, _ConditionOperand):
         super(Path, self).__init__(get_path_segments(path))
 
     def _equals_to(self, other: Any) -> bool:
-        return (
-            super()._equals_to(other)
-            and self.attr_type == other.attr_type
-            # 'is' to equate class identity (rather than trigger Attribute.__eq__)
-            and self.attribute is other.attribute
-        )
+        pass
 
     @property
     def path(self) -> List[str]:
-        return self.values[0]
+        pass
 
     def __iter__(self):
         # Because we define __getitem__ Path is considered an iterable
@@ -302,14 +288,11 @@ class Path(_NumericOperand, _ListAppendOperand, _ConditionOperand):
         # Returns an update action that sets this attribute to the given value.
         # For attributes that may not be empty (e.g. sets), this may result
         # in a remove action.
-        operand = self._to_operand(value)
-        if isinstance(operand, Value) and next(iter(operand.value.values())) is None:
-            return RemoveAction(self)
-        return SetAction(self, operand)
+        pass
 
     def remove(self) -> RemoveAction:
         # Returns an update action that removes this attribute from the item
-        return RemoveAction(self)
+        pass
 
     def add(self, *values: Any) -> AddAction:
         # Returns an update action that appends the given values to a set or mathematically adds a value to a number
@@ -318,33 +301,23 @@ class Path(_NumericOperand, _ListAppendOperand, _ConditionOperand):
 
     def delete(self, *values: Any) -> DeleteAction:
         # Returns an update action that removes the given values from a set attribute
-        value = values[0] if len(values) == 1 else values
-        return DeleteAction(self, self._to_operand(value))
+        pass
 
     def exists(self) -> Exists:
-        return Exists(self)
+        pass
 
     def does_not_exist(self) -> NotExists:
         return NotExists(self)
 
     def is_type(self, attr_type: str) -> IsType:
-        if attr_type not in ATTRIBUTE_TYPES:
-            raise ValueError("{} is not a valid attribute type. Must be one of {}".format(
-                attr_type, ATTRIBUTE_TYPES))
-        return IsType(self, Value(attr_type))
+        pass
 
     def startswith(self, prefix: str) -> BeginsWith:
         # A 'pythonic' replacement for begins_with to match string behavior (e.g. "foo".startswith("f"))
-        operand = self._to_operand(prefix)
-        operand._type_check(STRING)
-        return BeginsWith(self, operand)
+        pass
 
     def contains(self, item: Any) -> Contains:
-        if self.attribute and self.attribute.attr_type in [BINARY_SET, NUMBER_SET, STRING_SET]:
-            # Set attributes assume the values to be serialized are sets.
-            (attr_type, attr_value), = self._to_value([item]).value.items()
-            item = {attr_type[0]: attr_value[0]}
-        return Contains(self, self._to_operand(item))
+        pass
 
     def _serialize_value(self, value, placeholder_names, expression_attribute_values):
         return substitute_names(value, placeholder_names)
@@ -362,5 +335,4 @@ class Path(_NumericOperand, _ListAppendOperand, _ConditionOperand):
 
     @staticmethod
     def _quote_path(path: str) -> str:
-        path, sep, rem = path.partition('[')
-        return repr(path) + sep + rem
+        pass

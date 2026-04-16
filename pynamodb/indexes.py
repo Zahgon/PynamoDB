@@ -60,15 +60,7 @@ class Index(Generic[_M]):
         """
         Count on an index
         """
-        return self._model.count(
-            hash_key,
-            range_key_condition=range_key_condition,
-            filter_condition=filter_condition,
-            index_name=self.Meta.index_name,
-            consistent_read=consistent_read,
-            limit=limit,
-            rate_limit=rate_limit,
-        )
+        pass
 
     def query(
         self,
@@ -86,19 +78,7 @@ class Index(Generic[_M]):
         """
         Queries an index
         """
-        return self._model.query(
-            hash_key,
-            range_key_condition=range_key_condition,
-            filter_condition=filter_condition,
-            consistent_read=consistent_read,
-            index_name=self.Meta.index_name,
-            scan_index_forward=scan_index_forward,
-            limit=limit,
-            last_evaluated_key=last_evaluated_key,
-            attributes_to_get=attributes_to_get,
-            page_size=page_size,
-            rate_limit=rate_limit,
-        )
+        pass
 
     def scan(
         self,
@@ -115,18 +95,7 @@ class Index(Generic[_M]):
         """
         Scans an index
         """
-        return self._model.scan(
-            filter_condition=filter_condition,
-            segment=segment,
-            total_segments=total_segments,
-            limit=limit,
-            last_evaluated_key=last_evaluated_key,
-            page_size=page_size,
-            consistent_read=consistent_read,
-            index_name=self.Meta.index_name,
-            rate_limit=rate_limit,
-            attributes_to_get=attributes_to_get,
-        )
+        pass
 
     @classmethod
     def _hash_key_attribute(cls):

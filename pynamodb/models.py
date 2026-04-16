@@ -90,12 +90,7 @@ class BatchWrite(Generic[_T]):
 
         :param put_item: Should be an instance of a `Model` to be written
         """
-        if len(self.pending_operations) == self.max_operations:
-            if not self.auto_commit:
-                raise ValueError("DynamoDB allows a maximum of 25 batch operations")
-            else:
-                self.commit()
-        self.pending_operations.append({"action": PUT, "item": put_item})
+        pass
 
     def delete(self, del_item: _T) -> None:
         """
@@ -110,12 +105,7 @@ class BatchWrite(Generic[_T]):
 
         :param del_item: Should be an instance of a `Model` to be deleted
         """
-        if len(self.pending_operations) == self.max_operations:
-            if not self.auto_commit:
-                raise ValueError("DynamoDB allows a maximum of 25 batch operations")
-            else:
-                self.commit()
-        self.pending_operations.append({"action": DELETE, "item": del_item})
+        pass
 
     def __enter__(self):
         return self
@@ -131,46 +121,7 @@ class BatchWrite(Generic[_T]):
         """
         Writes all of the changes that are pending
         """
-        log.debug("%s committing batch operation", self.model)
-        put_items = []
-        delete_items = []
-        for item in self.pending_operations:
-            if item['action'] == PUT:
-                put_items.append(item['item'].serialize())
-            elif item['action'] == DELETE:
-                delete_items.append(item['item']._get_keys())
-        self.pending_operations = []
-        if not len(put_items) and not len(delete_items):
-            return
-        data = self.model._get_connection().batch_write_item(
-            put_items=put_items,
-            delete_items=delete_items,
-        )
-        if data is None:
-            return
-        retries = 0
-        unprocessed_items = data.get(UNPROCESSED_ITEMS, {}).get(self.model.Meta.table_name)
-        while unprocessed_items:
-            # TODO: we should consider using exponential backoff here
-            # TODO: it is somewhat unintuitive that we retry unprocessed items max_retry_attempts times,
-            # since each `batch_write_item` operation is also subject to max_retry_attempts
-            retries += 1
-            if retries >= self.model.Meta.max_retry_attempts:
-                self.failed_operations = unprocessed_items
-                raise PutError("Failed to batch write items: max_retry_attempts exceeded")
-            put_items = []
-            delete_items = []
-            for item in unprocessed_items:
-                if PUT_REQUEST in item:
-                    put_items.append(item.get(PUT_REQUEST).get(ITEM))  # type: ignore
-                elif DELETE_REQUEST in item:
-                    delete_items.append(item.get(DELETE_REQUEST).get(KEY))  # type: ignore
-            log.info("Resending %d unprocessed keys for batch operation (retry %d)", len(unprocessed_items), retries)
-            data = self.model._get_connection().batch_write_item(
-                put_items=put_items,
-                delete_items=delete_items,
-            )
-            unprocessed_items = data.get(UNPROCESSED_ITEMS, {}).get(self.model.Meta.table_name)
+        pass
 
 
 class MetaProtocol(Protocol):
@@ -329,57 +280,7 @@ class Model(AttributeContainer, metaclass=MetaModel):
         :param items: Should be a list of hash keys to retrieve, or a list of
             tuples if range keys are used.
         """
-        items = set(items)
-        hash_key_attribute = cls._hash_key_attribute()
-        range_key_attribute = cls._range_key_attribute()
-        keys_to_get: List[Any] = []
-        while items:
-            if len(keys_to_get) == BATCH_GET_PAGE_LIMIT:
-                while keys_to_get:
-                    page, unprocessed_keys = cls._batch_get_page(
-                        keys_to_get,
-                        consistent_read=consistent_read,
-                        attributes_to_get=attributes_to_get,
-                    )
-                    for batch_item in page:
-                        yield cls.from_raw_data(batch_item)
-                    if unprocessed_keys:
-                        keys_to_get = unprocessed_keys
-                    else:
-                        keys_to_get = []
-            item = items.pop()
-            if range_key_attribute:
-                if isinstance(item, str):
-                    raise ValueError(f'Invalid key value {item!r}: '
-                                     'expected non-str iterable with exactly 2 elements (hash key, range key)')
-                try:
-                    hash_key, range_key = item
-                except (TypeError, ValueError):
-                    raise ValueError(f'Invalid key value {item!r}: '
-                                     'expected iterable with exactly 2 elements (hash key, range key)')
-                hash_key_ser, range_key_ser = cls._serialize_keys(hash_key, range_key)
-                keys_to_get.append({
-                    hash_key_attribute.attr_name: hash_key_ser,
-                    range_key_attribute.attr_name: range_key_ser,
-                })
-            else:
-                hash_key_ser, _ = cls._serialize_keys(item)
-                keys_to_get.append({
-                    hash_key_attribute.attr_name: hash_key_ser
-                })
-
-        while keys_to_get:
-            page, unprocessed_keys = cls._batch_get_page(
-                keys_to_get,
-                consistent_read=consistent_read,
-                attributes_to_get=attributes_to_get,
-            )
-            for batch_item in page:
-                yield cls.from_raw_data(batch_item)
-            if unprocessed_keys:
-                keys_to_get = unprocessed_keys
-            else:
-                keys_to_get = []
+        pass
 
     @classmethod
     def batch_write(cls: Type[_T], auto_commit: bool = True) -> BatchWrite[_T]:
@@ -392,7 +293,7 @@ class Model(AttributeContainer, metaclass=MetaModel):
                             passed here, changes automatically commit on context exit
                             (whether successful or not).
         """
-        return BatchWrite(cls, auto_commit=auto_commit)
+        pass
 
     def delete(self, condition: Optional[Condition] = None, *, add_version_condition: bool = True) -> Any:
         """
@@ -403,13 +304,7 @@ class Model(AttributeContainer, metaclass=MetaModel):
           Set to `False` for a 'delete anyway' strategy.
         :raises pynamodb.exceptions.DeleteError: If the record can not be deleted
         """
-        hk_value, rk_value = self._get_hash_range_key_serialized_values()
-
-        version_condition = self._handle_version_attribute()
-        if add_version_condition and version_condition is not None:
-            condition &= version_condition
-
-        return self._get_connection().delete_item(hk_value, range_key=rk_value, condition=condition)
+        pass
 
     def update(self, actions: List[Action], condition: Optional[Condition] = None, *, add_version_condition: bool = True) -> Any:
         """
@@ -444,10 +339,7 @@ class Model(AttributeContainer, metaclass=MetaModel):
         """
         Save this object to dynamodb
         """
-        args, kwargs = self._get_save_args(condition=condition, add_version_condition=add_version_condition)
-        data = self._get_connection().put_item(*args, **kwargs)
-        self.update_local_version_attribute()
-        return data
+        pass
 
     def refresh(self, consistent_read: bool = False) -> None:
         """
@@ -457,15 +349,7 @@ class Model(AttributeContainer, metaclass=MetaModel):
         :param settings: per-operation settings
         :raises ModelInstance.DoesNotExist: if the object to be updated does not exist
         """
-        hk_value, rk_value = self._get_hash_range_key_serialized_values()
-        attrs = self._get_connection().get_item(hk_value, range_key=rk_value, consistent_read=consistent_read)
-        item_data = attrs.get(ITEM, None)
-        if item_data is None:
-            raise self.DoesNotExist("This item does not exist in the table.")
-        stored_cls = self._get_discriminator_class(item_data)
-        if stored_cls and stored_cls != type(self):
-            raise ValueError("Cannot refresh this item from the returned class: {}".format(stored_cls.__name__))
-        self.deserialize(item_data)
+        pass
 
     def get_update_kwargs_from_instance(
         self,
@@ -490,23 +374,14 @@ class Model(AttributeContainer, metaclass=MetaModel):
         *,
         add_version_condition: bool = True,
     ) -> Dict[str, Any]:
-        hk_value, rk_value = self._get_hash_range_key_serialized_values()
-
-        version_condition = self._handle_version_attribute()
-        if add_version_condition and version_condition is not None:
-            condition &= version_condition
-
-        return self._get_connection().get_operation_kwargs(hk_value, range_key=rk_value, key=KEY, condition=condition, return_values_on_condition_failure=return_values_on_condition_failure)
+        pass
 
     def get_save_kwargs_from_instance(
         self,
         condition: Optional[Condition] = None,
         return_values_on_condition_failure: Optional[str] = None,
     ) -> Dict[str, Any]:
-        args, save_kwargs = self._get_save_args(condition=condition)
-        save_kwargs['key'] = ITEM
-        save_kwargs['return_values_on_condition_failure'] = return_values_on_condition_failure
-        return self._get_connection().get_operation_kwargs(*args, **save_kwargs)
+        pass
 
     @classmethod
     def get_operation_kwargs_from_class(
@@ -587,43 +462,7 @@ class Model(AttributeContainer, metaclass=MetaModel):
         :param index_name: If set, then this index is used
         :param rate_limit: If set then consumed capacity will be limited to this amount per second
         """
-        if hash_key is None:
-            if filter_condition is not None:
-                raise ValueError('A hash_key must be given to use filters')
-            return cls.describe_table().get(ITEM_COUNT)
-
-        if index_name:
-            hash_key = cls._indexes[index_name]._hash_key_attribute().serialize(hash_key)
-        else:
-            hash_key = cls._serialize_keys(hash_key)[0]
-
-        # If this class has a discriminator attribute, filter the query to only return instances of this class.
-        discriminator_attr = cls._get_discriminator_attribute()
-        if discriminator_attr:
-            filter_condition &= discriminator_attr.is_in(*discriminator_attr.get_registered_subclasses(cls))
-
-        query_args = (hash_key,)
-        query_kwargs = dict(
-            range_key_condition=range_key_condition,
-            filter_condition=filter_condition,
-            index_name=index_name,
-            consistent_read=consistent_read,
-            limit=limit,
-            select=COUNT
-        )
-
-        result_iterator: ResultIterator[_T] = ResultIterator(
-            cls._get_connection().query,
-            query_args,
-            query_kwargs,
-            limit=limit,
-            rate_limit=rate_limit,
-        )
-
-        # iterate through results
-        list(result_iterator)
-
-        return result_iterator.total_count
+        pass
 
     @classmethod
     def query(
@@ -656,39 +495,7 @@ class Model(AttributeContainer, metaclass=MetaModel):
         :param page_size: Page size of the query to DynamoDB
         :param rate_limit: If set then consumed capacity will be limited to this amount per second
         """
-        if index_name:
-            hash_key = cls._indexes[index_name]._hash_key_attribute().serialize(hash_key)
-        else:
-            hash_key = cls._serialize_keys(hash_key)[0]
-
-        # If this class has a discriminator attribute, filter the query to only return instances of this class.
-        discriminator_attr = cls._get_discriminator_attribute()
-        if discriminator_attr:
-            filter_condition &= discriminator_attr.is_in(*discriminator_attr.get_registered_subclasses(cls))
-
-        if page_size is None:
-            page_size = limit
-
-        query_args = (hash_key,)
-        query_kwargs = dict(
-            range_key_condition=range_key_condition,
-            filter_condition=filter_condition,
-            index_name=index_name,
-            exclusive_start_key=last_evaluated_key,
-            consistent_read=consistent_read,
-            scan_index_forward=scan_index_forward,
-            limit=page_size,
-            attributes_to_get=attributes_to_get,
-        )
-
-        return ResultIterator(
-            cls._get_connection().query,
-            query_args,
-            query_kwargs,
-            map_fn=cls.from_raw_data,
-            limit=limit,
-            rate_limit=rate_limit,
-        )
+        pass
 
     @classmethod
     def scan(
@@ -718,45 +525,14 @@ class Model(AttributeContainer, metaclass=MetaModel):
         :param rate_limit: If set then consumed capacity will be limited to this amount per second
         :param attributes_to_get: If set, specifies the properties to include in the projection expression
         """
-        # If this class has a discriminator attribute, filter the scan to only return instances of this class.
-        discriminator_attr = cls._get_discriminator_attribute()
-        if discriminator_attr:
-            filter_condition &= discriminator_attr.is_in(*discriminator_attr.get_registered_subclasses(cls))
-
-        if page_size is None:
-            page_size = limit
-
-        scan_args = ()
-        scan_kwargs = dict(
-            filter_condition=filter_condition,
-            exclusive_start_key=last_evaluated_key,
-            segment=segment,
-            limit=page_size,
-            total_segments=total_segments,
-            consistent_read=consistent_read,
-            index_name=index_name,
-            attributes_to_get=attributes_to_get
-        )
-
-        return ResultIterator(
-            cls._get_connection().scan,
-            scan_args,
-            scan_kwargs,
-            map_fn=cls.from_raw_data,
-            limit=limit,
-            rate_limit=rate_limit,
-        )
+        pass
 
     @classmethod
     def exists(cls: Type[_T]) -> bool:
         """
         Returns True if this table exists, False otherwise
         """
-        try:
-            cls._get_connection().describe_table()
-            return True
-        except TableDoesNotExist:
-            return False
+        pass
 
     @classmethod
     def delete_table(cls, *, wait: bool = False) -> Any:
@@ -765,19 +541,14 @@ class Model(AttributeContainer, metaclass=MetaModel):
 
         :param wait: If set, then this call will block until the table is deleted
         """
-        result = cls._get_connection().delete_table()
-
-        while wait and cls.exists():
-            time.sleep(2)
-
-        return result
+        pass
 
     @classmethod
     def describe_table(cls) -> Any:
         """
         Returns the result of a DescribeTable operation on this model's table
         """
-        return cls._get_connection().describe_table()
+        pass
 
     @classmethod
     def create_table(
@@ -796,49 +567,7 @@ class Model(AttributeContainer, metaclass=MetaModel):
         :param write_capacity_units: Sets the write capacity units for this table
         :param billing_mode: Sets the billing mode 'PROVISIONED' (default) or 'PAY_PER_REQUEST' for this table
         """
-        if not cls.exists():
-            schema = cls._get_schema()
-            operation_kwargs: Dict[str, Any] = {
-                'attribute_definitions': schema['attribute_definitions'],
-                'key_schema': schema['key_schema'],
-                'global_secondary_indexes': schema['global_secondary_indexes'],
-                'local_secondary_indexes': schema['local_secondary_indexes'],
-            }
-            if hasattr(cls.Meta, 'read_capacity_units'):
-                operation_kwargs['read_capacity_units'] = cls.Meta.read_capacity_units
-            if hasattr(cls.Meta, 'write_capacity_units'):
-                operation_kwargs['write_capacity_units'] = cls.Meta.write_capacity_units
-            if hasattr(cls.Meta, 'stream_view_type'):
-                operation_kwargs['stream_specification'] = {
-                    'stream_enabled': True,
-                    'stream_view_type': cls.Meta.stream_view_type
-                }
-            if hasattr(cls.Meta, 'billing_mode'):
-                operation_kwargs['billing_mode'] = cls.Meta.billing_mode
-            if hasattr(cls.Meta, 'tags'):
-                operation_kwargs['tags'] = cls.Meta.tags
-            if read_capacity_units is not None:
-                operation_kwargs['read_capacity_units'] = read_capacity_units
-            if write_capacity_units is not None:
-                operation_kwargs['write_capacity_units'] = write_capacity_units
-            if billing_mode is not None:
-                operation_kwargs['billing_mode'] = billing_mode
-            cls._get_connection().create_table(
-                **operation_kwargs
-            )
-        if wait:
-            while True:
-                status = cls._get_connection().describe_table()
-                if status:
-                    data = status.get(TABLE_STATUS)
-                    if data == ACTIVE:
-                        break
-                    else:
-                        time.sleep(2)
-                else:
-                    raise TableError("No TableStatus returned for table")
-
-        cls.update_ttl(ignore_update_ttl_errors)
+        pass
 
     @classmethod
     def update_ttl(cls, ignore_update_ttl_errors: bool) -> None:
@@ -846,17 +575,7 @@ class Model(AttributeContainer, metaclass=MetaModel):
         Attempt to update the TTL on the table.
         Certain implementations (eg: dynalite) do not support updating TTLs and will fail.
         """
-        ttl_attribute = cls._ttl_attribute()
-        if ttl_attribute:
-            # Some dynamoDB implementations (eg: dynalite) do not support updating TTLs so
-            # this will fail.  It's fine for this to fail in those cases.
-            try:
-                cls._get_connection().update_time_to_live(ttl_attribute.attr_name)
-            except Exception:
-                if ignore_update_ttl_errors:
-                    log.info("Unable to update the TTL for {}".format(cls.Meta.table_name))
-                else:
-                    raise
+        pass
 
     # Private API below
     @classmethod
@@ -905,23 +624,7 @@ class Model(AttributeContainer, metaclass=MetaModel):
           specifies whether the item should only be saved if its current version matches the expected one.
           Set to `False` for a 'last-write-wins' strategy.
         """
-        attribute_values = self.serialize(null_check=True)
-        hash_key_attribute = self._hash_key_attribute()
-        hash_key = attribute_values.pop(hash_key_attribute.attr_name, {}).get(hash_key_attribute.attr_type)
-        range_key = None
-        range_key_attribute = self._range_key_attribute()
-        if range_key_attribute:
-            range_key = attribute_values.pop(range_key_attribute.attr_name, {}).get(range_key_attribute.attr_type)
-        args = (hash_key, )
-        kwargs = {}
-        if range_key is not None:
-            kwargs['range_key'] = range_key
-        version_condition = self._handle_version_attribute(attributes=attribute_values)
-        if add_version_condition and version_condition is not None:
-            condition &= version_condition
-        kwargs['attributes'] = attribute_values
-        kwargs['condition'] = condition
-        return args, kwargs
+        pass
 
     def _get_hash_range_key_serialized_values(self) -> Tuple[Any, Optional[Any]]:
         if self._hash_keyname is None:
@@ -966,9 +669,7 @@ class Model(AttributeContainer, metaclass=MetaModel):
         return condition
 
     def update_local_version_attribute(self):
-        if self._version_attribute_name is not None:
-            value = getattr(self, self._version_attribute_name, None) or 0
-            setattr(self, self._version_attribute_name, value + 1)
+        pass
 
     @classmethod
     def _hash_key_attribute(cls):
@@ -989,30 +690,16 @@ class Model(AttributeContainer, metaclass=MetaModel):
         """
         Returns the ttl attribute for this table
         """
-        attributes = cls.get_attributes()
-        for attr_obj in attributes.values():
-            if isinstance(attr_obj, TTLAttribute):
-                return attr_obj
-        return None
+        pass
 
     def _get_keys(self):
         """
         Returns the proper arguments for deleting
         """
-        hash_key, range_key = self._get_serialized_keys()
-        hash_key_attribute = self._hash_key_attribute()
-        range_key_attribute = self._range_key_attribute()
-        attrs = {}
-        if hash_key_attribute:
-            attrs[hash_key_attribute.attr_name] = hash_key
-        if range_key_attribute:
-            attrs[range_key_attribute.attr_name] = range_key
-        return attrs
+        pass
 
     def _get_serialized_keys(self) -> Tuple[_KeyType, _KeyType]:
-        hash_key = getattr(self, self._hash_keyname) if self._hash_keyname else None
-        range_key = getattr(self, self._range_keyname) if self._range_keyname else None
-        return self._serialize_keys(hash_key, range_key)
+        pass
 
     @classmethod
     def _batch_get_page(cls, keys_to_get, consistent_read, attributes_to_get):
@@ -1024,13 +711,7 @@ class Model(AttributeContainer, metaclass=MetaModel):
         :param consistent_read: Whether or not this needs to be consistent
         :param attributes_to_get: A list of attributes to return
         """
-        log.debug("Fetching a BatchGetItem page")
-        data = cls._get_connection().batch_get_item(
-            keys_to_get, consistent_read=consistent_read, attributes_to_get=attributes_to_get,
-        )
-        item_data = data.get(RESPONSES).get(cls.Meta.table_name)  # type: ignore
-        unprocessed_items = data.get(UNPROCESSED_KEYS).get(cls.Meta.table_name, {}).get(KEYS, None)  # type: ignore
-        return item_data, unprocessed_items
+        pass
 
     @classmethod
     def _get_connection(cls) -> TableConnection:
@@ -1154,9 +835,7 @@ class _ModelFuture(Generic[_T]):
         self._resolved = False
 
     def update_with_raw_data(self, data: Dict[str, Any]) -> None:
-        if data is not None and data != {}:
-            self._model = self._model_cls.from_raw_data(data=data)
-        self._resolved = True
+        pass
 
     def get(self) -> _T:
         if not self._resolved:

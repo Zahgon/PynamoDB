@@ -96,15 +96,7 @@ class TableConnection:
         """
         Performs the DeleteItem operation and returns the result
         """
-        return self.connection.delete_item(
-            self.table_name,
-            hash_key,
-            range_key=range_key,
-            condition=condition,
-            return_values=return_values,
-            return_consumed_capacity=return_consumed_capacity,
-            return_item_collection_metrics=return_item_collection_metrics,
-        )
+        pass
 
     def update_item(
         self,
@@ -143,16 +135,7 @@ class TableConnection:
         """
         Performs the PutItem operation and returns the result
         """
-        return self.connection.put_item(
-            self.table_name,
-            hash_key,
-            range_key=range_key,
-            attributes=attributes,
-            condition=condition,
-            return_values=return_values,
-            return_consumed_capacity=return_consumed_capacity,
-            return_item_collection_metrics=return_item_collection_metrics,
-        )
+        pass
 
     def batch_write_item(
         self,
@@ -164,13 +147,7 @@ class TableConnection:
         """
         Performs the batch_write_item operation
         """
-        return self.connection.batch_write_item(
-            self.table_name,
-            put_items=put_items,
-            delete_items=delete_items,
-            return_consumed_capacity=return_consumed_capacity,
-            return_item_collection_metrics=return_item_collection_metrics,
-        )
+        pass
 
     def batch_get_item(
         self,
@@ -182,13 +159,7 @@ class TableConnection:
         """
         Performs the batch get item operation
         """
-        return self.connection.batch_get_item(
-            self.table_name,
-            keys,
-            consistent_read=consistent_read,
-            return_consumed_capacity=return_consumed_capacity,
-            attributes_to_get=attributes_to_get,
-        )
+        pass
 
     def get_item(
         self,
@@ -223,18 +194,7 @@ class TableConnection:
         """
         Performs the scan operation
         """
-        return self.connection.scan(
-            self.table_name,
-            filter_condition=filter_condition,
-            attributes_to_get=attributes_to_get,
-            limit=limit,
-            return_consumed_capacity=return_consumed_capacity,
-            segment=segment,
-            total_segments=total_segments,
-            exclusive_start_key=exclusive_start_key,
-            consistent_read=consistent_read,
-            index_name=index_name,
-        )
+        pass
 
     def query(
         self,
@@ -253,38 +213,25 @@ class TableConnection:
         """
         Performs the Query operation and returns the result
         """
-        return self.connection.query(
-            self.table_name,
-            hash_key,
-            range_key_condition=range_key_condition,
-            filter_condition=filter_condition,
-            attributes_to_get=attributes_to_get,
-            consistent_read=consistent_read,
-            exclusive_start_key=exclusive_start_key,
-            index_name=index_name,
-            limit=limit,
-            return_consumed_capacity=return_consumed_capacity,
-            scan_index_forward=scan_index_forward,
-            select=select,
-        )
+        pass
 
     def describe_table(self) -> Dict:
         """
         Performs the DescribeTable operation and returns the result
         """
-        return self.connection.describe_table(self.table_name)
+        pass
 
     def delete_table(self) -> Dict:
         """
         Performs the DeleteTable operation and returns the result
         """
-        return self.connection.delete_table(self.table_name)
+        pass
 
     def update_time_to_live(self, ttl_attr_name: str) -> Dict:
         """
         Performs the UpdateTimeToLive operation and returns the result
         """
-        return self.connection.update_time_to_live(self.table_name, ttl_attr_name)
+        pass
 
     def update_table(
         self,
@@ -295,11 +242,7 @@ class TableConnection:
         """
         Performs the UpdateTable operation and returns the result
         """
-        return self.connection.update_table(
-            self.table_name,
-            read_capacity_units=read_capacity_units,
-            write_capacity_units=write_capacity_units,
-            global_secondary_index_updates=global_secondary_index_updates)
+        pass
 
     def create_table(
         self,
@@ -316,15 +259,4 @@ class TableConnection:
         """
         Performs the CreateTable operation and returns the result
         """
-        return self.connection.create_table(
-            self.table_name,
-            attribute_definitions=attribute_definitions,
-            key_schema=key_schema,
-            read_capacity_units=read_capacity_units,
-            write_capacity_units=write_capacity_units,
-            global_secondary_indexes=global_secondary_indexes,
-            local_secondary_indexes=local_secondary_indexes,
-            stream_specification=stream_specification,
-            billing_mode=billing_mode,
-            tags=tags
-        )
+        pass

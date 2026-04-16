@@ -39,14 +39,14 @@ class PynamoDBException(Exception):
 
         Inspect this value to determine the cause of the error and handle it.
         """
-        return getattr(self.cause, 'response', {}).get('Error', {}).get('Code')
+        pass
 
     @property
     def cause_response_message(self) -> Optional[str]:
         """
         The human-readable description of the error returned by DynamoDB.
         """
-        return getattr(self.cause, 'response', {}).get('Error', {}).get('Message')
+        pass
 
 
 class PynamoDBConnectionError(PynamoDBException):
@@ -154,9 +154,7 @@ class TransactWriteError(PynamoDBException):
 
         .. _TransactWriteItems: https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_TransactWriteItems.html
         """
-        if not isinstance(self.cause, VerboseClientError):
-            return []
-        return self.cause.cancellation_reasons
+        pass
 
 
 class TransactGetError(PynamoDBException):
@@ -175,9 +173,7 @@ class TransactGetError(PynamoDBException):
 
         .. _TransactGetItems: https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_TransactGetItems.html
         """
-        if not isinstance(self.cause, VerboseClientError):
-            return []
-        return self.cause.cancellation_reasons
+        pass
 
 
 class InvalidStateError(PynamoDBException):

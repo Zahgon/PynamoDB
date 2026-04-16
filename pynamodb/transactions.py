@@ -58,19 +58,10 @@ class TransactGet(Transaction):
 
     @staticmethod
     def _update_futures(futures: List[_ModelFuture], results: List) -> None:
-        for model, data in zip(futures, results):
-            model.update_with_raw_data(data.get(ITEM))
+        pass
 
     def _commit(self) -> Any:
-        response = self._connection.transact_get_items(
-            get_items=self._get_items,
-            return_consumed_capacity=self._return_consumed_capacity
-        )
-
-        results = response[RESPONSES]
-        self._results = results
-        self._update_futures(self._futures, results)
-        return response
+        pass
 
 
 class TransactWrite(Transaction):
@@ -91,29 +82,13 @@ class TransactWrite(Transaction):
         self._models_for_version_attribute_update: List[Any] = []
 
     def condition_check(self, model_cls: Type[_M], hash_key: _KeyType, range_key: Optional[_KeyType] = None, condition: Optional[Condition] = None):
-        if condition is None:
-            raise TypeError('`condition` cannot be None')
-        operation_kwargs = model_cls.get_operation_kwargs_from_class(
-            hash_key,
-            range_key=range_key,
-            condition=condition
-        )
-        self._condition_check_items.append(operation_kwargs)
+        pass
 
     def delete(self, model: _M, condition: Optional[Condition] = None, *, add_version_condition: bool = True) -> None:
-        operation_kwargs = model.get_delete_kwargs_from_instance(
-            condition=condition,
-            add_version_condition=add_version_condition,
-        )
-        self._delete_items.append(operation_kwargs)
+        pass
 
     def save(self, model: _M, condition: Optional[Condition] = None, return_values: Optional[str] = None) -> None:
-        operation_kwargs = model.get_save_kwargs_from_instance(
-            condition=condition,
-            return_values_on_condition_failure=return_values
-        )
-        self._put_items.append(operation_kwargs)
-        self._models_for_version_attribute_update.append(model)
+        pass
 
     def update(self, model: _M, actions: List[Action], condition: Optional[Condition] = None,
                return_values: Optional[str] = None,
@@ -129,15 +104,4 @@ class TransactWrite(Transaction):
         self._models_for_version_attribute_update.append(model)
 
     def _commit(self) -> Any:
-        response = self._connection.transact_write_items(
-            condition_check_items=self._condition_check_items,
-            delete_items=self._delete_items,
-            put_items=self._put_items,
-            update_items=self._update_items,
-            client_request_token=self._client_request_token,
-            return_consumed_capacity=self._return_consumed_capacity,
-            return_item_collection_metrics=self._return_item_collection_metrics,
-        )
-        for model in self._models_for_version_attribute_update:
-            model.update_local_version_attribute()
-        return response
+        pass
