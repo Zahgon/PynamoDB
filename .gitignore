@@ -68,3 +68,6 @@ build/
 
 # Ignore built docs
 docs/_build/
+
+.aider*
+logs/
